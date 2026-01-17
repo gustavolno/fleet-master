@@ -39,11 +39,18 @@ function App() {
     marca: "", modelo: "", placa: "", ano: new Date().getFullYear(), status: "DISPONIVEL"
   })
 
+  // ---------------------------------------------------------
+  // 🚀 A MÁGICA DO DEPLOY ESTÁ AQUI:
+  // Se tiver link da nuvem (Render), usa ele. Se não, usa localhost.
+  // ---------------------------------------------------------
+  const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+
   useEffect(() => { carregarFrota() }, [])
 
   const carregarFrota = async () => {
     try {
-      const response = await axios.get('http://127.0.0.1:8000/veiculos/')
+      // Usando a variável API_URL em vez do link fixo
+      const response = await axios.get(`${API_URL}/veiculos/`)
       setVeiculos(response.data)
       setLoading(false)
     } catch (error) { console.error(error); setLoading(false) }
@@ -52,7 +59,8 @@ function App() {
   const salvarVeiculo = async (e) => {
     e.preventDefault()
     try {
-      await axios.post('http://127.0.0.1:8000/veiculos/', novoVeiculo)
+      // Usando a variável API_URL aqui também
+      await axios.post(`${API_URL}/veiculos/`, novoVeiculo)
       setModalOpen(false)
       setNovoVeiculo({ marca: "", modelo: "", placa: "", ano: new Date().getFullYear(), status: "DISPONIVEL" })
       carregarFrota()
