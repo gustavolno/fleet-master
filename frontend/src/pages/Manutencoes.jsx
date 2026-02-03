@@ -1,244 +1,255 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import axios from 'axios'
 import { 
-  Plus, 
-  Search, 
   Wrench, 
-  Calendar,
-  DollarSign,
+  Calendar, 
+  DollarSign, 
+  Plus, 
+  Search,
+  FileText,
   AlertTriangle,
-  CheckCircle
+  X,
+  Check
 } from 'lucide-react'
-import { 
-  Button, 
-  Input, 
-  Select,
-  Modal, 
-  ModalActions,
-  EmptyState, 
-  LoadingScreen,
-  useToast
-} from '../components/ui'
-import { useManutencoes, useVeiculos } from '../hooks/useData'
 
-export default function Manutencoes() {
-  const { manutencoes, loading, criar } = useManutencoes()
-  const { veiculos } = useVeiculos()
-  const toast = useToast()
-  
-  const [search, setSearch] = useState('')
-  const [modal, setModal] = useState(false)
-  const [form, setForm] = useState({ 
-    veiculo_id: '', 
-    descricao: '', 
-    data_manutencao: new Date().toISOString().split('T')[0], 
-    custo: '' 
-  })
-  const [formLoading, setFormLoading] = useState(false)
-
-  const filtered = manutencoes.filter(m => {
-    const veiculo = veiculos.find(v => v.id === m.veiculo_id)
-    return `${veiculo?.marca} ${veiculo?.modelo} ${m.descricao}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  })
-
-  const openCreate = () => {
-    setForm({ 
-      veiculo_id: veiculos[0]?.id || '', 
-      descricao: '', 
-      data_manutencao: new Date().toISOString().split('T')[0], 
-      custo: '' 
-    })
-    setModal(true)
+// Badge simples para o tipo de manutenção
+const TipoBadge = ({ tipo }) => {
+  const styles = {
+    'PREVENTIVA': 'bg-blue-100 text-blue-700 border-blue-200',
+    'CORRETIVA': 'bg-red-100 text-red-700 border-red-200',
+    'PREDITIVA': 'bg-purple-100 text-purple-700 border-purple-200'
   }
-
-  const handleSubmit = async () => {
-    if (!form.veiculo_id || !form.descricao) {
-      toast.error('Preencha todos os campos obrigatórios')
-      return
-    }
-    try {
-      setFormLoading(true)
-      await criar({ ...form, custo: form.custo ? parseFloat(form.custo) : null })
-      toast.success('Manutenção registrada com sucesso!')
-      setModal(false)
-    } catch (err) {
-      toast.error('Erro ao registrar manutenção')
-    } finally {
-      setFormLoading(false)
-    }
-  }
-
-  const formatDate = (date) => new Date(date).toLocaleDateString('pt-BR')
-  const formatCurrency = (v) => v ? `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '-'
-
-  const custoTotal = manutencoes.reduce((acc, m) => acc + (m.custo || 0), 0)
-
-  if (loading) return <LoadingScreen message="Carregando manutenções..." />
-
   return (
-    <div className="p-5 sm:p-6 lg:p-8 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100">Manutenções</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Histórico e registro de manutenções
-          </p>
-        </div>
-        <Button icon={Plus} onClick={openCreate}>
-          Nova Manutenção
-        </Button>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 lg:gap-6">
-        <StatCard 
-          icon={Wrench}
-          label="Total de Registros"
-          value={manutencoes.length}
-          color="blue"
-        />
-        <StatCard 
-          icon={DollarSign}
-          label="Custo Total"
-          value={formatCurrency(custoTotal)}
-          color="amber"
-        />
-        <StatCard 
-          icon={AlertTriangle}
-          label="Pendentes"
-          value={0}
-          color="emerald"
-        />
-      </div>
-
-      {/* Search */}
-      <div className="max-w-md">
-        <Input
-          icon={Search}
-          placeholder="Buscar manutenção..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      {/* List */}
-      {filtered.length === 0 ? (
-        <EmptyState 
-          icon={Wrench}
-          title="Nenhuma manutenção registrada"
-          description="Registre as manutenções realizadas nos veículos"
-          action={<Button icon={Plus} onClick={openCreate}>Registrar</Button>}
-        />
-      ) : (
-        <div className="glass rounded-xl divide-y divide-slate-700/30">
-          {filtered.map(m => {
-            const veiculo = veiculos.find(v => v.id === m.veiculo_id)
-            return (
-              <div key={m.id} className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5 hover:bg-slate-800/30 transition-colors">
-                <div className="flex items-start gap-4">
-                  <div className="w-11 h-11 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0">
-                    <Wrench className="w-5 h-5 text-amber-400" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-slate-200">{m.descricao}</p>
-                    <p className="text-sm text-slate-500 mt-0.5">
-                      {veiculo ? `${veiculo.marca} ${veiculo.modelo} · ${veiculo.placa}` : 'Veículo não encontrado'}
-                    </p>
-                  </div>
-                </div>
-                
-                <div className="flex items-center gap-6 text-sm">
-                  <div className="flex items-center gap-2 text-slate-400">
-                    <Calendar className="w-4 h-4" />
-                    {formatDate(m.data_manutencao)}
-                  </div>
-                  <div className="font-semibold text-slate-200 tabular-nums">
-                    {formatCurrency(m.custo)}
-                  </div>
-                  <div className="w-6 h-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                    <CheckCircle className="w-4 h-4 text-emerald-400" />
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Modal */}
-      <Modal
-        isOpen={modal}
-        onClose={() => setModal(false)}
-        title="Nova Manutenção"
-        description="Registre uma manutenção realizada"
-        footer={
-          <ModalActions
-            onCancel={() => setModal(false)}
-            onConfirm={handleSubmit}
-            confirmText="Registrar"
-            loading={formLoading}
-          />
-        }
-      >
-        <div className="space-y-4">
-          <Select
-            label="Veículo"
-            value={form.veiculo_id}
-            onChange={(e) => setForm({ ...form, veiculo_id: Number(e.target.value) })}
-            options={veiculos.map(v => ({ 
-              value: v.id, 
-              label: `${v.marca} ${v.modelo} - ${v.placa}` 
-            }))}
-            required
-          />
-          <Input
-            label="Descrição"
-            placeholder="Ex: Troca de óleo e filtros"
-            value={form.descricao}
-            onChange={(e) => setForm({ ...form, descricao: e.target.value })}
-            required
-          />
-          <div className="grid grid-cols-2 gap-4">
-            <Input
-              label="Data"
-              type="date"
-              value={form.data_manutencao}
-              onChange={(e) => setForm({ ...form, data_manutencao: e.target.value })}
-            />
-            <Input
-              label="Custo (R$)"
-              type="number"
-              placeholder="0,00"
-              value={form.custo}
-              onChange={(e) => setForm({ ...form, custo: e.target.value })}
-            />
-          </div>
-        </div>
-      </Modal>
-    </div>
+    <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${styles[tipo] || styles['PREVENTIVA']}`}>
+      {tipo}
+    </span>
   )
 }
 
-function StatCard({ icon: Icon, label, value, color }) {
-  const colors = {
-    blue: 'bg-blue-500/20 text-blue-400',
-    amber: 'bg-amber-500/20 text-amber-400',
-    emerald: 'bg-emerald-500/20 text-emerald-400'
+export default function Manutencoes() {
+  const [manutencoes, setManutencoes] = useState([])
+  const [veiculos, setVeiculos] = useState([]) // Precisamos da lista para o "Select"
+  const [loading, setLoading] = useState(true)
+  const [modalOpen, setModalOpen] = useState(false)
+  
+  // Formulário
+  const [form, setForm] = useState({
+    veiculo_id: '',
+    tipo: 'PREVENTIVA',
+    descricao: '',
+    custo: '',
+    data: new Date().toISOString().split('T')[0]
+  })
+
+  const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+
+  useEffect(() => { carregarDados() }, [])
+
+  const carregarDados = async () => {
+    try {
+      // Buscamos as manutenções e os veículos (para o formulário)
+      const [resManut, resVeic] = await Promise.all([
+        axios.get(`${API_URL}/manutencoes/`).catch(() => ({ data: [] })), // Se der erro, retorna lista vazia
+        axios.get(`${API_URL}/veiculos/`)
+      ])
+      setManutencoes(resManut.data)
+      setVeiculos(resVeic.data)
+    } catch (error) {
+      console.error("Erro ao carregar", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    try {
+      await axios.post(`${API_URL}/manutencoes/`, {
+        ...form,
+        custo: parseFloat(form.custo) // Garante que vai como número
+      })
+      alert("Manutenção registrada!")
+      setModalOpen(false)
+      setForm({ veiculo_id: '', tipo: 'PREVENTIVA', descricao: '', custo: '', data: new Date().toISOString().split('T')[0] })
+      carregarDados() // Recarrega a tabela
+    } catch (error) {
+      alert("Erro ao salvar. O Backend está pronto para receber manutenções?")
+      console.error(error)
+    }
+  }
+
+  // Encontra o nome do veículo pelo ID para exibir na tabela
+  const getNomeVeiculo = (id) => {
+    const v = veiculos.find(v => v.id === id)
+    return v ? `${v.modelo} (${v.placa})` : 'Veículo Desconhecido'
   }
 
   return (
-    <div className="glass rounded-xl p-6">
-      <div className="flex items-center gap-4">
-        <div className={`w-12 h-12 rounded-xl ${colors[color]} flex items-center justify-center`}>
-          <Icon className="w-5 h-5" />
-        </div>
+    <div className="p-6 lg:p-8 space-y-8 bg-slate-50 min-h-screen">
+      
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-400">{label}</p>
-          <p className="text-xl font-bold text-slate-100 mt-0.5">{value}</p>
+          <h1 className="text-2xl font-bold text-slate-900">Gestão de Manutenções</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Histórico de reparos e custos da frota
+          </p>
+        </div>
+        <button 
+          onClick={() => setModalOpen(true)}
+          className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-lg font-medium transition-colors shadow-lg shadow-slate-900/20"
+        >
+          <Plus className="w-5 h-5" /> Lançar Manutenção
+        </button>
+      </div>
+
+      {/* Stats Rápidos */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
+            <div className="p-3 bg-red-100 text-red-600 rounded-lg"><Wrench /></div>
+            <div>
+                <p className="text-slate-500 text-sm">Total Registros</p>
+                <p className="text-2xl font-bold text-slate-800">{manutencoes.length}</p>
+            </div>
+        </div>
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4">
+            <div className="p-3 bg-green-100 text-green-600 rounded-lg"><DollarSign /></div>
+            <div>
+                <p className="text-slate-500 text-sm">Custo Total</p>
+                <p className="text-2xl font-bold text-slate-800">
+                    R$ {manutencoes.reduce((acc, m) => acc + (m.custo || 0), 0).toFixed(2)}
+                </p>
+            </div>
         </div>
       </div>
+
+      {/* Tabela */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <table className="w-full text-left">
+          <thead className="bg-slate-50 border-b border-slate-200">
+            <tr>
+              <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Data</th>
+              <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Veículo</th>
+              <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Tipo</th>
+              <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Descrição</th>
+              <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Custo</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {manutencoes.length === 0 ? (
+                <tr>
+                    <td colSpan="5" className="px-6 py-10 text-center text-slate-400">
+                        Nenhuma manutenção registrada ainda.
+                    </td>
+                </tr>
+            ) : (
+                manutencoes.map((m) => (
+                    <tr key={m.id} className="hover:bg-slate-50">
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                        {new Date(m.data).toLocaleDateString('pt-BR')}
+                    </td>
+                    <td className="px-6 py-4 font-medium text-slate-900">
+                        {getNomeVeiculo(m.veiculo_id)}
+                    </td>
+                    <td className="px-6 py-4">
+                        <TipoBadge tipo={m.tipo} />
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                        {m.descricao}
+                    </td>
+                    <td className="px-6 py-4 font-bold text-slate-700">
+                        R$ {m.custo.toFixed(2)}
+                    </td>
+                    </tr>
+                ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Modal de Lançamento */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-fade-in">
+            <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <h3 className="font-bold text-lg text-slate-800">Nova Manutenção</h3>
+              <button onClick={() => setModalOpen(false)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Veículo</label>
+                <select 
+                    required 
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                    value={form.veiculo_id}
+                    onChange={e => setForm({...form, veiculo_id: e.target.value})}
+                >
+                    <option value="">Selecione o veículo...</option>
+                    {veiculos.map(v => (
+                        <option key={v.id} value={v.id}>{v.modelo} - {v.placa}</option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Tipo</label>
+                    <select 
+                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                        value={form.tipo}
+                        onChange={e => setForm({...form, tipo: e.target.value})}
+                    >
+                        <option value="PREVENTIVA">Preventiva</option>
+                        <option value="CORRETIVA">Corretiva</option>
+                        <option value="PREDITIVA">Preditiva</option>
+                    </select>
+                </div>
+                <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Data</label>
+                    <input 
+                        type="date" 
+                        required 
+                        className="w-full px-3 py-2 border rounded-lg outline-none"
+                        value={form.data}
+                        onChange={e => setForm({...form, data: e.target.value})}
+                    />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Descrição do Serviço</label>
+                <textarea 
+                    required 
+                    rows="3"
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="Ex: Troca de óleo e filtro..."
+                    value={form.descricao}
+                    onChange={e => setForm({...form, descricao: e.target.value})}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Custo Total (R$)</label>
+                <input 
+                    type="number" 
+                    step="0.01" 
+                    required 
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="0.00"
+                    value={form.custo}
+                    onChange={e => setForm({...form, custo: e.target.value})}
+                />
+              </div>
+
+              <div className="pt-4 flex gap-3">
+                <button type="button" onClick={() => setModalOpen(false)} className="flex-1 py-2.5 border border-slate-200 rounded-lg text-slate-600 font-medium hover:bg-slate-50">Cancelar</button>
+                <button type="submit" className="flex-1 py-2.5 bg-slate-900 text-white rounded-lg font-medium hover:bg-slate-800">Registrar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
